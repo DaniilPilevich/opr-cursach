@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Оптимизация ассортимента костюмов</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ===================== ЭКРАН ВХОДА ===================== -->
+<div id="login-view">
+  <form class="login-card" id="login-form">
+    <h1>Универмаг — закупка коллекции костюмов</h1>
+    <p class="sub">Клиент-серверное приложение</p>
+    <div id="login-error" class="msg err hidden"></div>
+    <label>Имя пользователя</label>
+    <input name="username" autocomplete="username" required>
+    <div style="height:10px"></div>
+    <label>Пароль</label>
+    <input name="password" type="password" autocomplete="current-password" required>
+    <div style="height:18px"></div>
+    <button class="btn" style="width:100%" type="submit">Войти</button>
+    <p class="sub" style="margin-top:16px">
+      Тестовые учётные записи:<br>
+      admin / admin123 · analyst / analyst123 · viewer / viewer123
+    </p>
+  </form>
+</div>
+
+<!-- ===================== ОСНОВНОЕ ПРИЛОЖЕНИЕ ===================== -->
+<div id="app-view" class="hidden">
+  <header class="topbar">
+    <h1>Оптимизация закупки коллекции костюмов</h1>
+    <div class="userbox">
+      <span id="user-label">—</span>
+      <span id="user-role" class="badge"></span>
+      <button class="btn ghost" id="logout-btn">Выйти</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="data">Данные задачи</button>
+    <button data-tab="solve">Решение</button>
+    <button data-tab="sens">Устойчивость</button>
+    <button data-tab="scen">Сценарии</button>
+    <button data-tab="hist">История</button>
+    <button data-tab="users" data-admin="1">Пользователи</button>
+  </nav>
+
+  <main>
+    <div id="global-msg"></div>
+
+    <!-- ---------- Данные ---------- -->
+    <section class="tab-panel" id="panel-data">
+      <div class="panel">
+        <h2>Исходные данные</h2>
+        <p class="muted small">
+          Прибыль и нормы расхода ресурсов на один костюм. Изменения применяются ко всем
+          последующим расчётам. Администратор может сохранить набор как базовый.
+        </p>
+        <div style="overflow-x:auto">
+          <table class="res-table" id="data-table"></table>
+        </div>
+        <h3>Доступные ресурсы на сезон</h3>
+        <div class="grid" id="resource-inputs" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"></div>
+        <div class="actions">
+          <button class="btn green" id="apply-data">Применить изменения</button>
+          <button class="btn ghost" id="reset-variant16">Данные варианта 16</button>
+          <button class="btn ghost" id="save-base" data-admin="1">Сохранить как базовые (админ)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Решение ---------- -->
+    <section class="tab-panel hidden" id="panel-solve">
+      <div class="panel">
+        <h2>Поиск оптимального плана</h2>
+        <div class="row">
+          <div style="min-width:220px">
+            <label>Постановка</label>
+            <select id="solve-integer">
+              <option value="0">Непрерывная (LP)</option>
+              <option value="1" selected>Целочисленная (MILP)</option>
+            </select>
+          </div>
+          <div style="min-width:260px">
+            <label>Метод решения</label>
+            <select id="solve-method">
+              <option value="simplex">Симплекс-метод</option>
+              <option value="interior">Метод внутренней точки (только LP)</option>
+              <option value="compare">Сравнение двух методов (только LP)</option>
+            </select>
+          </div>
+          <button class="btn" id="solve-btn">Решить задачу</button>
+          <button class="btn ghost" id="export-solve" disabled title="Сначала получите решение">Экспорт в Excel</button>
+        </div>
+      </div>
+      <div id="solve-result"></div>
+    </section>
+
+    <!-- ---------- Устойчивость ---------- -->
+    <section class="tab-panel hidden" id="panel-sens">
+      <div class="panel">
+        <h2>Отчёт по устойчивости</h2>
+        <p class="muted small">
+          Теневые цены, диапазоны устойчивости ресурсов и коэффициентов прибыли
+          (рассчитывается на непрерывной постановке).
+        </p>
+        <button class="btn" id="sens-btn">Построить отчёт</button>
+      </div>
+      <div id="sens-result"></div>
+    </section>
+
+    <!-- ---------- Сценарии ---------- -->
+    <section class="tab-panel hidden" id="panel-scen">
+      <div class="panel">
+        <h2>Сценарный анализ</h2>
+        <div class="row">
+          <div style="min-width:260px">
+            <label>Сценарий</label>
+            <select id="scen-kind">
+              <option value="profit">Прибыль типа ±% (п. 2а)</option>
+              <option value="resource">Ресурс ±% (п. 2б, 2в)</option>
+              <option value="min">Не менее N каждого типа (п. 2г)</option>
+            </select>
+          </div>
+          <div style="min-width:140px" id="scen-pct-wrap">
+            <label>Проценты, %</label>
+            <input id="scen-pct" type="number" value="10" step="1">
+          </div>
+          <div style="min-width:200px" class="hidden" id="scen-index-wrap">
+            <label>Ресурс</label>
+            <select id="scen-index"></select>
+          </div>
+          <div style="min-width:140px" class="hidden" id="scen-min-wrap">
+            <label>Минимум каждого типа</label>
+            <input id="scen-min" type="number" value="200" step="1">
+          </div>
+          <button class="btn" id="scen-btn">Рассчитать сценарии</button>
+        </div>
+      </div>
+      <div id="scen-result"></div>
+    </section>
+
+    <!-- ---------- История ---------- -->
+    <section class="tab-panel hidden" id="panel-hist">
+      <div class="panel">
+        <h2>История расчётов</h2>
+        <button class="btn ghost" id="hist-refresh">Обновить</button>
+        <div id="hist-result" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- ---------- Пользователи ---------- -->
+    <section class="tab-panel hidden" id="panel-users">
+      <div class="panel">
+        <h2>Пользователи и права доступа</h2>
+        <div class="row">
+          <div style="min-width:180px"><label>Имя</label><input id="nu-username"></div>
+          <div style="min-width:180px"><label>Пароль</label><input id="nu-password" type="text"></div>
+          <div style="min-width:220px"><label>Роль</label><select id="nu-role"></select></div>
+          <button class="btn green" id="nu-create">Создать</button>
+        </div>
+      </div>
+      <div class="panel"><div id="users-result"></div></div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
